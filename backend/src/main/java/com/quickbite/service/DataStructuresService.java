@@ -34,6 +34,23 @@ import java.util.function.Function;
  *   - ChainedHashTable    menu items and orders looked up by id
  *   - MergeSort           orders sorted by any field
  *   - BinarySearch        an order found by number in the sorted list
+ *
+ * TIME COMPLEXITY OF EACH STAFF PAGE (n = orders, b = hash buckets)
+ *   Page / method          Steps                                             Total
+ *   queue()                filter O(n) + merge sort O(n log n) + n x O(1)    O(n log n)
+ *   processNext()          build queue O(n log n) + dequeue O(1)             O(n log n)
+ *   priority()             n heap adds O(log n) + toSortedList O(n log n)    O(n log n)
+ *   hash()                 n puts O(1) amortised; one lookup O(1) average    O(n) build, O(1) lookup
+ *   sort()                 one merge sort                                    O(n log n)
+ *   search()               merge sort O(n log n) + binary search O(log n)    O(n log n)
+ *
+ * The totals are dominated by BUILDING each structure, because the data is
+ * reloaded from the database on every request (so it never goes stale). The
+ * structures themselves are fast once built: O(1) queue operations, O(log n)
+ * heap operations, O(1) average hash lookups and an O(log n) binary search.
+ *
+ * For 1,000 orders: O(1) = 1 step, O(log n) = 10, O(n) = 1,000,
+ * O(n log n) = about 10,000, and O(n^2) (bubble sort, NOT used) = 1,000,000.
  */
 @Service
 public class DataStructuresService {
@@ -50,6 +67,7 @@ public class DataStructuresService {
             Comparator.comparingInt((Order o) -> "High".equals(o.getPriority()) ? 0 : 1).thenComparing(BY_ARRIVAL);
 
     /** "QB-1042" -> 1042, so QB-999 sorts before QB-1000 (a plain string compare would not). */
+    // Time: O(k), k = id length | Space: O(k) | strips the non-digits, then parses the number
     static long orderNumber(String id) {
         if (id == null) return Long.MAX_VALUE;
         String digits = id.replaceAll("\\D", "");
@@ -80,20 +98,24 @@ public class DataStructuresService {
         this.orderService = orderService;
     }
 
+    // Time: O(n) plus the database query | Space: O(n) | one pass to keep only Pending orders
     private List<Order> pendingOrders(String canteenId) {
         return orderRepository.findByCanteenId(canteenId).stream()
                 .filter(o -> "Pending".equals(o.getStatus()))
                 .toList();
     }
 
+    // Time: O(n * m), m = items per order (small) | Space: O(n) | converts each order once
     private List<OrderDto> dto(List<Order> orders) {
         return orders.stream().map(orderService::toDto).toList();
     }
 
+    // Time: O(m), m = items in the order | Space: O(m)
     private OrderDto dto(Order order) {
         return order == null ? null : orderService.toDto(order);
     }
 
+    // Time: O(n log n) | Space: O(n) | filter O(n) + merge sort O(n log n) + n enqueues O(1) each
     private OrderQueue<Order> buildQueue(String canteenId) {
         OrderQueue<Order> queue = new OrderQueue<>();
         for (Order o : MergeSort.sort(pendingOrders(canteenId), BY_ARRIVAL)) {
@@ -102,11 +124,13 @@ public class DataStructuresService {
         return queue;
     }
 
+    // Time: O(n) | Space: O(n) | toList walks the queue once
     private QueueView view(OrderQueue<Order> queue) {
         return new QueueView("OrderQueue (singly linked list, FIFO)", queue.size(), dto(queue.peek()), dto(queue.toList()));
     }
 
     /** Pending orders enqueued in arrival order; the front is served next. */
+    // Time: O(n log n) | Space: O(n) | dominated by the merge sort in buildQueue
     public QueueView queue(String canteenId) {
         return view(buildQueue(canteenId));
     }
@@ -115,6 +139,7 @@ public class DataStructuresService {
      * dequeue(): takes the order at the front of the queue and starts preparing
      * it (Pending -> Processing), exactly as if staff had tapped Start Preparing.
      */
+    // Time: O(n log n) | Space: O(n) | build the queue O(n log n), dequeue O(1), one database update
     public ProcessNextView processNext(String canteenId) {
         OrderQueue<Order> queue = buildQueue(canteenId);
         if (queue.isEmpty()) {
@@ -126,6 +151,7 @@ public class DataStructuresService {
     }
 
     /** Pending orders in a binary heap keyed on urgency. */
+    // Time: O(n log n) | Space: O(n) | n heap adds O(log n) each + toSortedList O(n log n)
     public PriorityView priority(String canteenId) {
         PriorityOrderQueue<Order> heap = new PriorityOrderQueue<>(BY_URGENCY);
         for (Order o : pendingOrders(canteenId)) {
@@ -139,6 +165,7 @@ public class DataStructuresService {
     }
 
     /** Menu items and orders stored in hash tables keyed by id, plus an optional lookup. */
+    // Time: O(n) to build both tables, O(1) average for the lookup | Space: O(n + b)
     public HashView hash(String canteenId, String key) {
         ChainedHashTable<String, MenuItem> menuTable = new ChainedHashTable<>(INITIAL_BUCKETS);
         for (MenuItem m : menuRepository.findByCanteenId(canteenId)) {
@@ -171,6 +198,7 @@ public class DataStructuresService {
                 lookup);
     }
 
+    // Time: O(n + b) | Space: O(n + b) | lists every bucket and its chain
     private static <V> HashTableView view(String name, String keyField, ChainedHashTable<String, V> table,
                                           Function<V, String> label) {
         List<List<String>> buckets = table.bucketContents().stream()
@@ -182,6 +210,7 @@ public class DataStructuresService {
     }
 
     /** All the canteen's orders, merge sorted by the chosen field. */
+    // Time: O(n log n) | Space: O(n) | one merge sort
     public SortView sort(String canteenId, String by, String direction) {
         Comparator<Order> comparator = SORT_FIELDS.get(by);
         if (comparator == null) {
@@ -195,6 +224,7 @@ public class DataStructuresService {
     }
 
     /** Finds an order by number: merge sort by order number, then binary search. */
+    // Time: O(n log n) | Space: O(n) | merge sort O(n log n) + binary search O(log n)
     public SearchView search(String canteenId, String query) {
         String q = query == null ? "" : query.trim();
         long wanted = orderNumber(q);

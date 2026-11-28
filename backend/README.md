@@ -1,6 +1,6 @@
 # QuickBite backend
 
-Java (Spring Boot 3, Java 25) + MySQL REST API for the QuickBite React
+Java (Spring Boot 3, Java 25) + PostgreSQL REST API for the QuickBite React
 frontend. It's a separate app from `../` (the Vite frontend) — run both at
 once during development.
 
@@ -24,58 +24,58 @@ manages orders/menu-edits/login purely in local React state without
 calling them — ask to have those wired in too if you want orders/menu
 edits/staff login to actually persist.
 
-## 1. Install MySQL
-
-Any MySQL 8.x install works (local install, Docker, XAMPP/WAMP, etc). You
-just need a running server and a user with permission to create databases
-— the app creates the `quickbite` database itself on first run.
-
-## 2. Configure credentials
-
-Defaults to `root` with no password (`backend/src/main/resources/application.properties`).
-To use different credentials, set environment variables before starting:
+## Run with Docker
 
 ```bash
-# Windows (PowerShell)
-$env:DB_USERNAME="root"
-$env:DB_PASSWORD="your_password"
-
-# macOS/Linux
-export DB_USERNAME=root
-export DB_PASSWORD=your_password
+docker compose up --build -d
 ```
 
-## 3. Install Maven (if you don't have it)
+Compose starts PostgreSQL and the API, waiting for the database health check
+before starting the backend. The API is available at
+`http://localhost:8080/api/...` — for example, open
+`http://localhost:8080/api/menu` or run this in PowerShell:
 
-Check first: `mvn -v`. If that fails, install it — e.g. on Windows with
-[Chocolatey](https://chocolatey.org/) run `choco install maven`, or grab it
-from https://maven.apache.org/download.cgi and add its `bin` folder to your
-PATH. (Java 25 is required too; `java -version` to check.)
+```powershell
+curl.exe http://localhost:8080/api/menu
+```
 
-## 4. Run it
+To follow backend startup logs:
+
+```bash
+docker compose logs -f backend
+```
+
+Stop the services with `docker compose down`. The database data remains in a
+named volume, so it survives restarts. `docker compose down -v` also deletes
+that volume and its data.
+
+The Compose database credentials are for local development only. The backend
+creates its tables and seeds empty tables with the demo menu, orders,
+canteens, and `staff` / `staff123` demo login.
+
+## Run without Docker
+
+Install Java 25 and Maven, then start a PostgreSQL server with a `quickbite`
+database. Set `DB_URL`, `DB_USERNAME`, and `DB_PASSWORD` to match that
+database and run:
 
 ```bash
 cd backend
 mvn spring-boot:run
 ```
 
-First run creates the `quickbite` database and its tables, then seeds them
-with the same demo menu/orders/canteens the frontend used to hardcode, plus
-one staff login (`staff` / `staff123`, matching the frontend's current
-demo login). It only seeds empty tables, so this is safe to re-run.
+`src/main/resources/application.properties` contains the default local
+connection settings.
 
-The API is now at `http://localhost:8080/api/...` — try
-`http://localhost:8080/api/menu` in a browser.
+## Connect the frontend
 
-## 5. Point the frontend at it
-
-`src/services/api.js` already calls `http://localhost:8080/api` by default.
-To use a different backend URL, set `VITE_API_BASE_URL` in a `.env` file at
-the frontend project root (see `.env.example`).
+`src/services/api.js` calls `http://localhost:8080/api` by default. To use a
+different backend URL, set `VITE_API_BASE_URL` in a `.env` file at the
+frontend project root (see `.env.example`).
 
 ## Notes
 
-- CORS is open to any `localhost` origin (`config/CorsConfig.java`) so the
+- CORS allows any `localhost` origin (`config/CorsConfig.java`) so the
   Vite dev server can call it regardless of which port it's on.
 - `spring.jpa.hibernate.ddl-auto=update` auto-manages the schema — fine for
   this prototype; swap in Flyway/Liquibase before this holds real data.
