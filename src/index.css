@@ -56,6 +56,12 @@ body{
 @keyframes reveal-left{from{opacity:0;transform:translateX(-56px);}}
 @keyframes reveal-right{from{opacity:0;transform:translateX(56px);}}
 @keyframes reveal-fade{from{opacity:0;}}
+/* Narrower screens have no side margin for a sideways slide-in, and some
+   mobile browsers would let the page wobble sideways during it: slide up instead. */
+@media(max-width:1300px){
+  [data-reveal="left"][data-revealed],[data-reveal="right"][data-revealed],
+  [data-reveal="fadeInLeft"][data-revealed],[data-reveal="fadeInRight"][data-revealed]{animation-name:reveal-up;}
+}
 .reveal-off [data-reveal]{opacity:1 !important;animation:none !important;}
 @media (prefers-reduced-motion: reduce){
   [data-reveal]{opacity:1 !important;animation:none !important;}
@@ -170,6 +176,11 @@ p{margin:0;}
 .float-1{top:8%;left:-8%;}
 .float-2{bottom:14%;right:-9%;}
 .float-3{bottom:-6%;left:10%;}
+/* Small laptops: not enough room beside the photo for the badges to hang
+   far past it, so tuck them in to keep them on screen. */
+@media(max-width:1280px) and (min-width:1001px){
+  .float-1{left:-4%;} .float-2{right:-2%;}
+}
 @media(max-width:1000px){
   .hero-grid{grid-template-columns:1fr;}
   .hero h1{font-size:40px;}
