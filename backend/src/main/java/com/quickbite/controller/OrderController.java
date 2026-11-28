@@ -3,6 +3,8 @@ package com.quickbite.controller;
 import com.quickbite.auth.StaffPrincipal;
 import com.quickbite.auth.StaffTokenService;
 import com.quickbite.dto.OrderDto;
+import com.quickbite.dto.OrderSummaryDto;
+import com.quickbite.dto.UpdatePaymentRequest;
 import com.quickbite.dto.UpdatePriorityRequest;
 import com.quickbite.dto.UpdateStatusRequest;
 import com.quickbite.service.OrderService;
@@ -35,6 +37,13 @@ public class OrderController {
         return service.getForCanteen(staff.canteenId());
     }
 
+    /** Today's orders and money for the signed-in staff member's canteen. */
+    @GetMapping("/summary")
+    public OrderSummaryDto summary(@RequestHeader(value = AUTH, required = false) String auth) {
+        StaffPrincipal staff = tokens.requireStaff(auth);
+        return service.summary(staff.canteenId());
+    }
+
     @GetMapping("/{id}")
     public OrderDto getOrder(@PathVariable String id) {
         return service.getById(id);
@@ -59,6 +68,14 @@ public class OrderController {
         return service.updatePriority(id, req.priority(), staff.canteenId());
     }
 
+    @PatchMapping("/{id}/payment")
+    public OrderDto updatePayment(@PathVariable String id, @RequestBody UpdatePaymentRequest req,
+                                  @RequestHeader(value = AUTH, required = false) String auth) {
+        StaffPrincipal staff = tokens.requireStaff(auth);
+        return service.setPayment(id, req.paid(), staff.canteenId());
+    }
+
+    /** Hides the order from the lists; it still counts toward the day's takings. */
     @DeleteMapping("/{id}")
     public void deleteOrder(@PathVariable String id, @RequestHeader(value = AUTH, required = false) String auth) {
         StaffPrincipal staff = tokens.requireStaff(auth);

@@ -39,7 +39,13 @@ export const Api = {
   createOrder: (order) => request("/orders", { method: "POST", body: JSON.stringify(order) }),
   updateOrderStatus: (id, status) =>
     request(`/orders/${id}/status`, { method: "PATCH", body: JSON.stringify({ status }) }),
+  // Hides the order from the lists; money already received still counts.
   deleteOrder: (id) => request(`/orders/${id}`, { method: "DELETE" }),
+  // Staff only: record (or undo) that the customer has paid.
+  setOrderPayment: (id, paid) =>
+    request(`/orders/${id}/payment`, { method: "PATCH", body: JSON.stringify({ paid }) }),
+  // Staff only: today's orders and money for the signed-in canteen.
+  getOrderSummary: () => request("/orders/summary"),
   updateOrderPriority: (id, priority) =>
     request(`/orders/${id}/priority`, { method: "PATCH", body: JSON.stringify({ priority }) }),
   createMenuItem: (item) => request("/menu", { method: "POST", body: JSON.stringify(item) }),

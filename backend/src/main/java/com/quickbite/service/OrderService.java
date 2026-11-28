@@ -2,6 +2,7 @@ package com.quickbite.service;
 
 import com.quickbite.dto.OrderDto;
 import com.quickbite.dto.OrderItemDto;
+import com.quickbite.dto.OrderSummaryDto;
 import com.quickbite.exception.ForbiddenException;
 import com.quickbite.exception.NotFoundException;
 import com.quickbite.model.Canteen;
@@ -17,6 +18,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Instant;
+import java.time.LocalDate;
 import java.time.ZoneId;
 import java.time.ZonedDateTime;
 import java.time.format.DateTimeFormatter;
@@ -57,7 +59,7 @@ public class OrderService {
     }
 
     public List<OrderDto> getForCanteen(String canteenId) {
-        return repository.findByCanteenIdOrderByCreatedAtDesc(canteenId).stream().map(this::toDto).toList();
+        return repository.findByCanteenIdAndRemovedAtIsNullOrderByCreatedAtDesc(canteenId).stream().map(this::toDto).toList();
     }
 
     public OrderDto getById(String id) {
@@ -136,12 +138,55 @@ public class OrderService {
         return toDto(repository.save(order));
     }
 
-    public void delete(String id, String staffCanteenId) {
-        repository.delete(findForCanteen(id, staffCanteenId));
+    /** Records (or, to fix a mistake, un-records) that the customer has paid. */
+    public OrderDto setPayment(String id, Boolean paid, String staffCanteenId) {
+        if (paid == null) {
+            throw new IllegalArgumentException("Say whether the order is paid (true or false).");
+        }
+        Order order = findForCanteen(id, staffCanteenId);
+        if (paid != order.isPaid()) {
+            order.setPaid(paid);
+            order.setPaidAt(paid ? Instant.now() : null);
+        }
+        return toDto(repository.save(order));
     }
 
+    /**
+     * "Removing" an order hides it from every list but keeps the record, so
+     * money already received still counts in the day's takings.
+     */
+    public void delete(String id, String staffCanteenId) {
+        Order order = findForCanteen(id, staffCanteenId);
+        order.setRemovedAt(Instant.now());
+        repository.save(order);
+    }
+
+    /** Today's figures for the staff dashboard; see OrderSummaryDto. */
+    public OrderSummaryDto summary(String canteenId) {
+        LocalDate today = LocalDate.now(CANTEEN_ZONE);
+        int ordersToday = 0, paidToday = 0, received = 0, awaitingCount = 0, awaitingAmount = 0;
+        for (Order o : repository.findByCanteenId(canteenId)) {
+            if (isOn(o.getCreatedAt(), today)) ordersToday++;
+            if (o.isPaid() && isOn(o.getPaidAt(), today)) {
+                paidToday++;
+                received += o.getTotal();
+            }
+            if (!o.isPaid() && !o.isRemoved()) {
+                awaitingCount++;
+                awaitingAmount += o.getTotal();
+            }
+        }
+        return new OrderSummaryDto(ordersToday, paidToday, received, awaitingCount, awaitingAmount);
+    }
+
+    private static boolean isOn(Instant instant, LocalDate day) {
+        return instant != null && instant.atZone(CANTEEN_ZONE).toLocalDate().equals(day);
+    }
+
+    /** Removed orders are treated as gone everywhere except the takings. */
     private Order find(String id) {
         return repository.findById(id)
+                .filter(o -> !o.isRemoved())
                 .orElseThrow(() -> new NotFoundException("Order " + id + " not found"));
     }
 
@@ -169,7 +214,8 @@ public class OrderService {
                 .map(i -> new OrderItemDto(i.getMenuItemId(), i.getName(), i.getQty(), i.getNote()))
                 .toList();
         return new OrderDto(o.getId(), o.getCanteen(), o.getCanteenId(), items, o.getTotal(), o.getStatus(), o.getPriority(), o.getTime(), o.getTableNumber(),
-                o.getCreatedAt() == null ? null : o.getCreatedAt().toString());
+                o.getCreatedAt() == null ? null : o.getCreatedAt().toString(),
+                o.isPaid(), o.getPaidAt() == null ? null : o.getPaidAt().toString());
     }
 
     /** Blank notes are stored as null; over-long ones are refused rather than cut off mid-request. */

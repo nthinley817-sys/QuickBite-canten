@@ -15,18 +15,20 @@ const isToday = (order) => {
   return !Number.isNaN(d.getTime()) && d.toDateString() === new Date().toDateString();
 };
 
-export default function StaffDashboard({ orders, go, displayName }) {
+const plural = (n, word) => `${n} ${word}${n === 1 ? "" : "s"}`;
+
+// summary is the server's count of today's orders and money (GET /orders/summary).
+// It includes removed orders, so removing an order never lowers the money received.
+export default function StaffDashboard({ orders, summary, go, displayName }) {
   // Pending and Processing are the live queue, whatever day they came in.
   const pending = orders.filter((o) => o.status === "Pending").length;
   const processing = orders.filter((o) => o.status === "Processing").length;
-  const today = orders.filter(isToday);
-  const completedToday = today.filter((o) => o.status === "Completed").length;
-  const revenueToday = today.reduce((sum, o) => sum + o.total, 0);
+  const completedToday = orders.filter((o) => isToday(o) && o.status === "Completed").length;
   const stats = [
     { label: "Pending Orders", value: pending, icon: "clock", color: "#F59E0B", bg: "#FFF8EB", trend: "Needs action", tcolor: "#92400E", tbg: "#FFF3D6", view: "staffPending" },
     { label: "Processing", value: processing, icon: "refresh", color: "#3B82F6", bg: "#EAF1FF", trend: "In kitchen", tcolor: "#1E40AF", tbg: "#DCE9FF", view: "staffProcessing" },
     { label: "Completed Today", value: completedToday, icon: "checkCircle", color: "#16A34A", bg: "#EFFCF3", trend: "Served", tcolor: "#166534", tbg: "#DFF6E6", view: "staffCompleted" },
-    { label: "Orders Today", value: today.length, icon: "receipt", color: "#171717", bg: "#F1F1EE", trend: `${money(revenueToday)} taken`, tcolor: "#404040", tbg: "#EDEDED", view: "staffDashboard" },
+    { label: "Orders Today", value: summary ? summary.ordersToday : "–", icon: "receipt", color: "#171717", bg: "#F1F1EE", trend: "Placed today", tcolor: "#404040", tbg: "#EDEDED", view: "staffDashboard" },
   ];
   return (
     <div>
@@ -36,6 +38,24 @@ export default function StaffDashboard({ orders, go, displayName }) {
           <p style={{ color: "var(--text-secondary)", marginTop: 6 }}>Here's what's happening with today's orders.</p>
         </div>
       </div>
+      <div className="money-grid">
+        <div className="money-card received">
+          <div className="money-label"><Icon name="checkCircle" size={17} /> Money received today</div>
+          <div className="money-value">{summary ? money(summary.amountReceivedToday) : "–"}</div>
+          <div className="money-sub">
+            {summary ? `${plural(summary.paidOrdersToday, "paid order")} · ${plural(summary.ordersToday, "order")} placed today` : "Loading…"}
+          </div>
+        </div>
+        <div className="money-card awaiting">
+          <div className="money-label"><Icon name="clock" size={17} /> Waiting for payment</div>
+          <div className="money-value">{summary ? money(summary.amountAwaitingPayment) : "–"}</div>
+          <div className="money-sub">
+            {summary ? (summary.awaitingPaymentCount === 0 ? "Every order is paid" : `${plural(summary.awaitingPaymentCount, "order")} not paid yet`) : "Loading…"}
+          </div>
+        </div>
+      </div>
+      <p className="money-note">Tap <strong>Payment received</strong> on an order when the customer pays. Removing an order later doesn't change these totals.</p>
+
       <div className="stat-grid" style={{ marginBottom: 36 }}>
         {stats.map((s) => (
           <div className="stat-card" key={s.label} style={{ cursor: "pointer" }} onClick={() => go(s.view)}>

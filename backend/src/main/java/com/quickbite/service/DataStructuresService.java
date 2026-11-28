@@ -100,7 +100,7 @@ public class DataStructuresService {
 
     // Time: O(n) plus the database query | Space: O(n) | one pass to keep only Pending orders
     private List<Order> pendingOrders(String canteenId) {
-        return orderRepository.findByCanteenId(canteenId).stream()
+        return orderRepository.findByCanteenIdAndRemovedAtIsNull(canteenId).stream()
                 .filter(o -> "Pending".equals(o.getStatus()))
                 .toList();
     }
@@ -172,7 +172,7 @@ public class DataStructuresService {
             menuTable.put(m.getId(), m);
         }
         ChainedHashTable<String, Order> orderTable = new ChainedHashTable<>(INITIAL_BUCKETS);
-        for (Order o : orderRepository.findByCanteenId(canteenId)) {
+        for (Order o : orderRepository.findByCanteenIdAndRemovedAtIsNull(canteenId)) {
             orderTable.put(o.getId(), o);
         }
 
@@ -217,7 +217,7 @@ public class DataStructuresService {
             throw new IllegalArgumentException("Sort by must be one of " + SORT_FIELDS.keySet());
         }
         boolean descending = "Descending".equalsIgnoreCase(direction);
-        MergeSort.Result<Order> result = MergeSort.sortWithStats(orderRepository.findByCanteenId(canteenId),
+        MergeSort.Result<Order> result = MergeSort.sortWithStats(orderRepository.findByCanteenIdAndRemovedAtIsNull(canteenId),
                 descending ? comparator.reversed() : comparator);
         return new SortView("Merge sort", by, descending ? "Descending" : "Ascending", result.comparisons(),
                 dto(result.sorted()));
@@ -228,7 +228,7 @@ public class DataStructuresService {
     public SearchView search(String canteenId, String query) {
         String q = query == null ? "" : query.trim();
         long wanted = orderNumber(q);
-        List<Order> sorted = MergeSort.sort(orderRepository.findByCanteenId(canteenId),
+        List<Order> sorted = MergeSort.sort(orderRepository.findByCanteenIdAndRemovedAtIsNull(canteenId),
                 Comparator.comparingLong(o -> orderNumber(o.getId())));
         BinarySearch.Result<Order> result = wanted == Long.MAX_VALUE
                 ? new BinarySearch.Result<>(-1, null, 0)

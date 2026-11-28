@@ -14,6 +14,10 @@ public record OrderDto(
         String time,
         int tableNumber,
         /** When the order was placed, as an ISO-8601 instant (e.g. 2026-10-25T19:03:07Z), so clients can show the date too. */
-        String placedAt
+        String placedAt,
+        /** Whether staff have recorded the customer's payment. Ignored when a customer places an order. */
+        boolean paid,
+        /** When the payment was recorded (ISO-8601 instant), or null while unpaid. */
+        String paidAt
 ) {
 }

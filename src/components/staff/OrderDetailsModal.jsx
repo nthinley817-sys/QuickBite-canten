@@ -3,7 +3,9 @@ import StatusBadge from "../common/StatusBadge.jsx";
 import PriorityBadge from "../common/PriorityBadge.jsx";
 import { money, orderDate, orderTime } from "../../utils/format.js";
 
-export default function OrderDetailsModal({ order, onClose, advance, onDelete, onSetPriority }) {
+const timeOf = (iso) => new Date(iso).toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" });
+
+export default function OrderDetailsModal({ order, onClose, advance, onDelete, onSetPriority, onSetPaid }) {
   if (!order) return null;
   const actionMap = { Pending: "Start Preparing", Processing: "Mark Completed", Completed: null };
   return (
@@ -39,6 +41,19 @@ export default function OrderDetailsModal({ order, onClose, advance, onDelete, o
             </div>
           ))}
           <div className="detail-row"><span style={{ fontWeight: 800 }}>Total</span><span style={{ fontWeight: 800 }}>{money(order.total)}</span></div>
+          <div className="detail-row">
+            <span className="lbl">Payment</span>
+            <span style={{ display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap", justifyContent: "flex-end" }}>
+              <span className={`pay-chip ${order.paid ? "paid" : ""}`}>
+                {order.paid ? `Paid${order.paidAt ? ` · ${timeOf(order.paidAt)}` : ""}` : "Not paid yet"}
+              </span>
+              {onSetPaid && (order.paid ? (
+                <button className="btn btn-outline btn-sm" onClick={() => onSetPaid(order, false)}>Undo</button>
+              ) : (
+                <button className="btn btn-primary btn-sm" onClick={() => onSetPaid(order, true)}>Payment received</button>
+              ))}
+            </span>
+          </div>
         </div>
         {actionMap[order.status] ? (
           <button className="btn btn-primary btn-block" onClick={() => { advance(order.id); onClose(); }}>{actionMap[order.status]}</button>

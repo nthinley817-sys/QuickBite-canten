@@ -10,7 +10,7 @@ export const STAFF_NAV = [
   { id: "staffMenu", label: "Menu Management", icon: "list" },
 ];
 
-export default function StaffShell({ view, go, children, orders, onLogout, canteenName, displayName, alertsOn, onToggleAlerts, notifyPermission }) {
+export default function StaffShell({ view, go, children, orders, onLogout, alertsOn, onToggleAlerts, notifyPermission }) {
   const [drawer, setDrawer] = useState(false);
   const pendingCount = orders.filter((o) => o.status === "Pending").length;
   return (
@@ -28,10 +28,6 @@ export default function StaffShell({ view, go, children, orders, onLogout, cante
         <div className="side-foot">
           <a className="side-link" onClick={() => go("landing")}><Icon name="home" size={17} /> Exit to Customer View</a>
           <a className={`side-link ${view === "staffSettings" ? "active" : ""}`} onClick={() => go("staffSettings")}><Icon name="settings" size={17} /> Settings</a>
-          <a className="side-link side-user" onClick={() => go("staffSettings")} title="Edit your profile">
-            <Icon name="user" size={17} />
-            <span>{displayName || "Canteen Team"}<small>{canteenName || "Canteen"}</small></span>
-          </a>
           <a className="side-link" onClick={onLogout}><Icon name="logout" size={17} /> Log Out</a>
         </div>
       </aside>

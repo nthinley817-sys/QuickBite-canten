@@ -14,7 +14,7 @@ function matches(order, query) {
     || order.items.some((i) => i.name.toLowerCase().includes(q));
 }
 
-export default function OrderListPage({ title, subtitle, orders, status, advance, actionLabel, openDetails, onDelete }) {
+export default function OrderListPage({ title, subtitle, orders, status, advance, actionLabel, openDetails, onDelete, onSetPaid }) {
   const [query, setQuery] = useState("");
   const all = orders.filter((o) => o.status === status);
   const list = all.filter((o) => matches(o, query));
@@ -58,6 +58,16 @@ export default function OrderListPage({ title, subtitle, orders, status, advance
                 <div className="order-card-bottom">
                   <span className="order-total">{money(o.total)}</span>
                   <span className="order-time">{status === "Completed" ? `Placed: ${orderDateTime(o)}` : orderDateTime(o)}</span>
+                </div>
+                <div className="pay-row">
+                  <span className={`pay-chip ${o.paid ? "paid" : ""}`}>
+                    <Icon name={o.paid ? "checkCircle" : "clock"} size={14} /> {o.paid ? "Paid" : "Not paid yet"}
+                  </span>
+                  {!o.paid && onSetPaid && (
+                    <button className="btn btn-outline btn-sm pay-btn" onClick={(e) => { e.stopPropagation(); onSetPaid(o, true); }}>
+                      Payment received
+                    </button>
+                  )}
                 </div>
                 {actionLabel && (
                   <button

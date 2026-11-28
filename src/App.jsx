@@ -4,7 +4,7 @@ import { Api, setStaffToken } from "./services/api.js";
 import { CANTEENS } from "./data/canteens.js";
 import { useToasts } from "./hooks/useToasts.js";
 import { useOrderAlerts, useOrderStatusAlerts, unlockAudio } from "./hooks/useOrderAlerts.js";
-import { nextStatus } from "./utils/format.js";
+import { money, nextStatus } from "./utils/format.js";
 import { hashFor, parseHash, parseQrLink } from "./utils/route.js";
 import useScrollReveal from "./hooks/useReveal.js";
 
@@ -98,6 +98,7 @@ export default function App() {
   const [staffCanteenId, setStaffCanteenId] = useState(savedStaffSession?.canteenId ?? null);
   const [staffOrdersLoaded, setStaffOrdersLoaded] = useState(false);
   const [staffProfile, setStaffProfile] = useState(null); // { staffId, canteenId, displayName, passwordChangedAt }
+  const [staffSummary, setStaffSummary] = useState(null); // today's orders and money, from GET /orders/summary
   const { toasts, push } = useToasts();
   useScrollReveal();
 
@@ -125,8 +126,11 @@ export default function App() {
 
   // Staff get their canteen's order list; customers only ever see the order
   // they placed, fetched by id.
+  // The day's money comes from the server, which also counts removed orders,
+  // so removing an order never lowers what was received.
+  const loadStaffSummary = () => Api.getOrderSummary().then(setStaffSummary).catch(() => { /* next poll retries */ });
   const loadStaffOrders = () =>
-    Api.getOrders().then((d) => { setOrders(d); setStaffOrdersLoaded(true); }).catch((err) => {
+    Api.getOrders().then((d) => { setOrders(d); setStaffOrdersLoaded(true); loadStaffSummary(); }).catch((err) => {
       if (err.status === 401) endStaffSession("Your session has expired. Please log in again.");
     });
   const loadTrackedOrder = () => {
@@ -290,6 +294,7 @@ export default function App() {
     setStaffAuthed(false);
     setStaffCanteenId(null);
     setStaffProfile(null);
+    setStaffSummary(null);
     setOrders([]);
     setStaffOrdersLoaded(false);
     try { localStorage.removeItem(STAFF_SESSION_KEY); } catch { /* storage unavailable */ }
@@ -331,6 +336,19 @@ export default function App() {
     }
   };
 
+  // Record (or undo) that the customer paid; the dashboard's money updates at once.
+  const setOrderPaid = async (order, paid) => {
+    try {
+      const saved = await Api.setOrderPayment(order.id, paid);
+      setOrders((list) => list.map((o) => (o.id === saved.id ? saved : o)));
+      setStaffOrderDetail((d) => (d && d.id === saved.id ? saved : d));
+      loadStaffSummary();
+      push(paid ? `Payment of ${money(saved.total)} received for ${saved.id}.` : `${saved.id} marked as not paid.`, "success");
+    } catch (err) {
+      staffActionFailed(err, "Failed to update the payment.");
+    }
+  };
+
   const refreshOrders = async () => {
     try {
       await loadTrackedOrder();
@@ -345,7 +363,8 @@ export default function App() {
       setOrders((list) => list.filter((o) => o.id !== id));
       setDeletingOrder(null);
       setStaffOrderDetail(null);
-      push("Order removed.", "success");
+      loadStaffSummary();
+      push("Order removed from the list.", "success");
     } catch (err) {
       staffActionFailed(err, "Failed to remove order.");
     }
@@ -371,10 +390,9 @@ export default function App() {
   } else if (isStaff) {
     const staffCanteenName = CANTEENS.find((c) => c.id === staffCanteenId)?.name;
     body = (
-      <StaffShell view={view} go={go} orders={staffOrders} onLogout={staffLogout} canteenName={staffCanteenName}
-        displayName={staffProfile?.displayName}
+      <StaffShell view={view} go={go} orders={staffOrders} onLogout={staffLogout}
         alertsOn={alerts.enabled} onToggleAlerts={alerts.toggle} notifyPermission={alerts.permission}>
-        {view === "staffDashboard" && <StaffDashboard orders={staffOrders} go={go} displayName={staffProfile?.displayName} />}
+        {view === "staffDashboard" && <StaffDashboard orders={staffOrders} summary={staffSummary} go={go} displayName={staffProfile?.displayName} />}
         {view === "staffSettings" && (
           <StaffSettings profile={staffProfile} canteenName={staffCanteenName} onProfileChange={setStaffProfile}
             push={push} onActionFailed={staffActionFailed} onLogout={staffLogout}
@@ -382,15 +400,15 @@ export default function App() {
         )}
         {view === "staffPending" && (
           <OrderListPage title="Pending Orders" subtitle="New orders waiting to be started." orders={staffOrders} status="Pending"
-            advance={advanceOrderStatus} actionLabel="Start Preparing" openDetails={setStaffOrderDetail} />
+            advance={advanceOrderStatus} actionLabel="Start Preparing" openDetails={setStaffOrderDetail} onSetPaid={setOrderPaid} />
         )}
         {view === "staffProcessing" && (
           <OrderListPage title="Processing Orders" subtitle="Orders currently being prepared." orders={staffOrders} status="Processing"
-            advance={advanceOrderStatus} actionLabel="Mark Completed" openDetails={setStaffOrderDetail} />
+            advance={advanceOrderStatus} actionLabel="Mark Completed" openDetails={setStaffOrderDetail} onSetPaid={setOrderPaid} />
         )}
         {view === "staffCompleted" && (
           <OrderListPage title="Completed Orders" subtitle="Orders ready and served to the table." orders={staffOrders} status="Completed"
-            advance={advanceOrderStatus} actionLabel={null} openDetails={setStaffOrderDetail} onDelete={setDeletingOrder} />
+            advance={advanceOrderStatus} actionLabel={null} openDetails={setStaffOrderDetail} onDelete={setDeletingOrder} onSetPaid={setOrderPaid} />
         )}
         {view === "staffMenu" && (
           <MenuManagement menuItems={menuItems} setMenuItems={setMenuItems} push={push} canteenId={staffCanteenId}
@@ -452,6 +470,7 @@ export default function App() {
           advance={(id) => { advanceOrderStatus(id); setStaffOrderDetail(null); }}
           onDelete={(order) => { setStaffOrderDetail(null); setDeletingOrder(order); }}
           onSetPriority={setOrderPriority}
+          onSetPaid={setOrderPaid}
         />
       )}
       {deletingOrder && (
@@ -460,11 +479,16 @@ export default function App() {
             <div className="empty-state" style={{ padding: 0 }}>
               <div className="glyph" style={{ background: "var(--error-bg)", color: "var(--error)" }}><Icon name="trash" size={30} /></div>
               <h3>Remove order for Table {deletingOrder.tableNumber}?</h3>
-              <p>This permanently deletes the order record. This can't be undone.</p>
+              <p>It disappears from the order lists. Money already received stays in today's takings.</p>
+              {!deletingOrder.paid && (
+                <p className="settings-error" style={{ marginTop: 12 }}>
+                  This order isn't marked as paid ({money(deletingOrder.total)}). Record the payment first if the customer has paid.
+                </p>
+              )}
             </div>
             <div style={{ display: "flex", gap: 12 }}>
               <button className="btn btn-outline" style={{ flex: 1 }} onClick={() => setDeletingOrder(null)}>Cancel</button>
-              <button className="btn btn-danger" style={{ flex: 1 }} onClick={() => deleteOrder(deletingOrder.id)}>Delete</button>
+              <button className="btn btn-danger" style={{ flex: 1 }} onClick={() => deleteOrder(deletingOrder.id)}>Remove</button>
             </div>
           </div>
         </Modal>

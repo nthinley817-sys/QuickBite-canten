@@ -44,6 +44,21 @@ public class Order {
     @Column(name = "created_at")
     private Instant createdAt = Instant.now();
 
+    /** True once staff record that the customer has paid. Null on older rows means unpaid. */
+    @Column(name = "paid")
+    private Boolean paid = false;
+
+    /** When the payment was recorded; the money counts toward that day's takings. */
+    @Column(name = "paid_at")
+    private Instant paidAt;
+
+    /**
+     * Set when staff remove the order. Removed orders are hidden from every
+     * list but kept, so money already received still counts in the takings.
+     */
+    @Column(name = "removed_at")
+    private Instant removedAt;
+
     @OneToMany(mappedBy = "order", cascade = CascadeType.ALL, orphanRemoval = true, fetch = jakarta.persistence.FetchType.EAGER)
     @OrderColumn(name = "item_order")
     private List<OrderItem> items = new ArrayList<>();
@@ -80,4 +95,15 @@ public class Order {
 
     public List<OrderItem> getItems() { return items; }
     public void setItems(List<OrderItem> items) { this.items = items; }
+
+    public boolean isPaid() { return Boolean.TRUE.equals(paid); }
+    public void setPaid(boolean paid) { this.paid = paid; }
+
+    public Instant getPaidAt() { return paidAt; }
+    public void setPaidAt(Instant paidAt) { this.paidAt = paidAt; }
+
+    public Instant getRemovedAt() { return removedAt; }
+    public void setRemovedAt(Instant removedAt) { this.removedAt = removedAt; }
+
+    public boolean isRemoved() { return removedAt != null; }
 }
