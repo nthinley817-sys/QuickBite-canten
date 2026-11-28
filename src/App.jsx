@@ -62,13 +62,14 @@ const savedCustomer = (() => {
 const CANTEEN_IDS = CANTEENS.map((c) => c.id);
 const MAX_TABLE_NUMBER = 100; // matches OrderService.MAX_TABLE_NUMBER
 
-// Where the app opens: a table's QR link, else the URL hash, else (for a
-// signed-in staff member) their dashboard. Staff pages need a session.
+// Where the app opens: a table's QR link, else the page named in the URL,
+// else the customer home page, even on a device where staff are signed in
+// (they reach their console from the footer's Staff link or a #/staff link).
+// Staff pages need a session.
 const qrLink = parseQrLink(window.location.search, CANTEEN_IDS, MAX_TABLE_NUMBER);
 const initialRoute = (() => {
   if (qrLink) return { view: "menu", canteen: qrLink.canteen };
   const r = parseHash(window.location.hash, CANTEEN_IDS);
-  if (r.view === "landing" && savedStaffSession && !window.location.hash.replace(/^#\/?/, "")) return { view: "staffDashboard" };
   if (STAFF_VIEWS.includes(r.view) && !savedStaffSession) return { view: "staffLogin" };
   if (r.view === "staffLogin" && savedStaffSession) return { view: "staffDashboard" };
   return r;
@@ -172,7 +173,9 @@ export default function App() {
     else window.scrollTo({ top: 0, behavior: "instant" });
   };
 
-  const go = (v, opts = {}) => {
+  const go = (target, opts = {}) => {
+    // Already signed in: any link to the sign-in page opens the console.
+    const v = target === "staffLogin" && staffAuthed ? "staffDashboard" : target;
     if (opts.canteen) switchCanteen(opts.canteen);
     showView(v, opts.scrollTo);
     const hash = hashFor(v, opts.canteen ?? canteenId);
@@ -285,7 +288,10 @@ export default function App() {
     setOrders([]);
     setStaffOrdersLoaded(false);
     try { localStorage.removeItem(STAFF_SESSION_KEY); } catch { /* storage unavailable */ }
-    go("staffLogin");
+    // Not go(): staffAuthed is still true until this render finishes, and go()
+    // would bounce a signed-in user from the sign-in page to the dashboard.
+    showView("staffLogin");
+    window.history.pushState(null, "", hashFor("staffLogin"));
     push(message);
   }
   const staffLogout = () => endStaffSession("Signed out.");
