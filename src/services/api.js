@@ -1,7 +1,10 @@
 // Service layer that talks to the Java (Spring Boot) + MySQL backend in
 // ../backend. Every function here returns a Promise, and no component code
 // needs to change — components only ever call these.
-const BASE_URL = import.meta.env.VITE_API_BASE_URL || "http://localhost:8080/api";
+// Unset in development: /api on the site's own address, which the Vite dev
+// server forwards to the backend (see vite.config.js), so the app also works
+// through a port-forward link. Production builds set the real backend URL.
+const BASE_URL = import.meta.env.VITE_API_BASE_URL || "/api";
 
 // Token from POST /staff/login. Staff-only endpoints reject requests without it.
 let staffToken = null;
