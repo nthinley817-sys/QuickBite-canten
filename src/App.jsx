@@ -103,9 +103,13 @@ export default function App() {
 
   const activeCanteenId = staffAuthed ? staffCanteenId : canteenId;
 
+  // menuAttempt bumps on "Try again", re-running the fetch below.
+  const [menuError, setMenuError] = useState(false);
+  const [menuAttempt, setMenuAttempt] = useState(0);
   useEffect(() => {
     if (!activeCanteenId) return;
     setLoadingMenu(true);
+    setMenuError(false);
     Api.getMenu(activeCanteenId)
       .then((d) => {
         setTimeout(() => { setMenuItems(d); setLoadingMenu(false); }, 500);
@@ -113,10 +117,11 @@ export default function App() {
       .catch((err) => {
         console.error(err);
         setMenuItems([]);
+        setMenuError(true);
         setLoadingMenu(false);
-        push("Couldn't load the menu. Is the backend running?", "error");
+        push("Couldn't reach the server to load the menu.", "error");
       });
-  }, [activeCanteenId]);
+  }, [activeCanteenId, menuAttempt]);
 
   // Staff get their canteen's order list; customers only ever see the order
   // they placed, fetched by id.
@@ -407,7 +412,8 @@ export default function App() {
         {view === "menu" && (
           <>
             <MenuPage menuItems={menuItems} canteenId={canteenId} cart={cart} addToCart={addToCart} updateQty={updateQty}
-              go={go} openDetail={setDetailItem} loading={loadingMenu} />
+              go={go} openDetail={setDetailItem} loading={loadingMenu}
+              loadError={menuError} onRetry={() => setMenuAttempt((n) => n + 1)} />
             <Footer go={go} staffAuthed={staffAuthed} />
           </>
         )}

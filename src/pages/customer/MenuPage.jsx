@@ -8,7 +8,7 @@ import { CANTEENS } from "../../data/canteens.js";
 import { IMG } from "../../data/images.js";
 import { money } from "../../utils/format.js";
 
-export default function MenuPage({ menuItems, canteenId, cart, addToCart, updateQty, go, openDetail, loading }) {
+export default function MenuPage({ menuItems, canteenId, cart, addToCart, updateQty, go, openDetail, loading, loadError, onRetry }) {
   const [search, setSearch] = useState("");
   const [cat, setCat] = useState("All");
   const canteen = CANTEENS.find((c) => c.id === canteenId) || CANTEENS[0];
@@ -63,6 +63,14 @@ export default function MenuPage({ menuItems, canteenId, cart, addToCart, update
       <div className="wrap" style={{ paddingTop: 24, paddingBottom: 60 }}>
         {loading ? (
           <Skeleton />
+        ) : loadError ? (
+          // The server couldn't be reached: say so, instead of "No results found".
+          <EmptyState
+            icon="refresh"
+            title="The menu isn't available right now"
+            text="We couldn't reach the QuickBite server. If it was asleep it can take up to a minute to wake up, so please try again shortly."
+            action={<button className="btn btn-primary" onClick={onRetry}>Try again</button>}
+          />
         ) : filtered.length === 0 ? (
           <EmptyState
             icon="search"
