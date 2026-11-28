@@ -137,16 +137,18 @@ export default function Landing({ go }) {
       </section>
 
       <section className="section-tight">
-        <div
-          className="wrap"
-          data-reveal="zoom"
-          style={{ background: "var(--dark)", borderRadius: 28, padding: "52px 40px", display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 24 }}
-        >
-          <div>
-            <h2 style={{ color: "#fff", fontSize: 28, marginBottom: 8 }}>Hungry already?</h2>
-            <p style={{ color: "rgba(255,255,255,.7)" }}>Your food is a few taps away.</p>
+        <div className="wrap">
+          <div className="hungry-card" data-reveal="zoom">
+            <div className="hungry-art" data-reveal="pop" data-reveal-delay="250">
+              {/* The picture already says "Hungry Already"; the copy beside it answers her. */}
+              <img src="/hungry-panda.webp" alt="A hungry girl in a panda hoodie dreaming of pizza, a burger and bubble tea, saying Hungry Already" />
+            </div>
+            <div className="hungry-copy">
+              <span className="hungry-kicker" data-reveal="fade">Tummy rumbling?</span>
+              <h2 data-reveal="blur">Let's fix that in a few taps.</h2>
+              <p data-reveal>Pick a canteen, choose your favourites and we'll bring them to your table. No queue, no waiting at the counter.</p>
+            </div>
           </div>
-          <button className="btn btn-primary" onClick={() => go("canteens")}>Start Ordering <Icon name="chevronRight" size={17} /></button>
         </div>
       </section>
 

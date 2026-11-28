@@ -25,7 +25,7 @@ export default function Navbar({ cartCount, go, view, onOpenCart }) {
       <header className={`navbar ${scrolled ? "scrolled" : ""}`}>
         <div className="wrap navbar-inner">
           <a className="brand" onClick={() => go("landing")} style={{ cursor: "pointer" }}>
-            <Logomark /> QuickBite
+            <Logomark size={48} /> QuickBite
           </a>
           <nav className="nav-links desktop-only">
             <a className={`nav-link ${view === "menu" ? "active" : ""}`} onClick={() => go("canteens")}>Menu</a>

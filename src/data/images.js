@@ -21,7 +21,8 @@ export const IMG = {
   juice: "https://images.unsplash.com/photo-1622597467836-f3285f2131b8?w=600&q=80&auto=format&fit=crop",
   water: "https://images.unsplash.com/photo-1560023907-5f339617ea30?w=600&q=80&auto=format&fit=crop",
   butterTea: "https://images.unsplash.com/photo-1576092768241-dec231879fc3?w=600&q=80&auto=format&fit=crop",
-  hero: "https://images.unsplash.com/photo-1504674900247-0877df9cc836?w=1000&q=80&auto=format&fit=crop",
+  // Cut-out dish on a transparent background (public/hero-food.webp), shown whole, not cropped.
+  hero: "/hero-food.webp",
   upperCanteen: "https://images.unsplash.com/photo-1555396273-367ea4eb4db5?w=700&q=80&auto=format&fit=crop",
   lowerCanteen: "https://images.unsplash.com/photo-1567620905732-2d1ec7ab7445?w=700&q=80&auto=format&fit=crop",
 };

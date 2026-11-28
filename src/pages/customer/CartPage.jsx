@@ -1,7 +1,6 @@
 import { useState } from "react";
 import SafeImg from "../../components/common/SafeImg.jsx";
 import Modal from "../../components/common/Modal.jsx";
-import EmptyState from "../../components/common/EmptyState.jsx";
 import Icon from "../../components/icons/Icon.jsx";
 import { money } from "../../utils/format.js";
 
@@ -31,13 +30,11 @@ export default function CartPage({ cart, menuItems, updateQty, removeItem, go, p
 
   if (items.length === 0) {
     return (
-      <div className="wrap section-tight">
-        <EmptyState
-          icon="cart"
-          title="Your cart is empty"
-          text="Add something delicious from the menu."
-          action={<button className="btn btn-primary" onClick={() => go("canteens")}>Browse Menu</button>}
-        />
+      <div className="wrap section-tight cart-empty">
+        <img className="cart-empty-art" src="/hungry-panda.webp" alt="A hungry girl in a panda hoodie waiting for food" />
+        <h2>Your cart is empty</h2>
+        <p>Someone's hungry! Add something delicious from the menu.</p>
+        <button className="btn btn-primary" onClick={() => go("canteens")}>Browse Menu <Icon name="chevronRight" size={17} /></button>
       </div>
     );
   }

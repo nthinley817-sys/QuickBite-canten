@@ -87,7 +87,7 @@ export function useOrderAlerts(orders, active, onOpenOrder) {
         fresh.forEach((o) => {
           const n = new Notification(`New order · Table ${o.tableNumber}`, {
             body: `${describeOrder(o)} — Nu. ${o.total}`,
-            icon: "/logoshort.png",
+            icon: "/logo-192.png",
             tag: o.id,
           });
           n.onclick = () => { window.focus(); onOpenOrder(o); n.close(); };
@@ -193,7 +193,7 @@ export function useOrderStatusAlerts(order) {
 
     if (document.hidden && notificationsSupported() && Notification.permission === "granted") {
       try {
-        const n = new Notification(info.title, { body: info.body, icon: "/logoshort.png", tag: key });
+        const n = new Notification(info.title, { body: info.body, icon: "/logo-192.png", tag: key });
         n.onclick = () => { window.focus(); n.close(); };
       } catch { /* some mobile browsers only allow notifications from an installed app */ }
     }
