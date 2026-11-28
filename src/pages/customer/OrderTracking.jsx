@@ -3,7 +3,10 @@ import EmptyState from "../../components/common/EmptyState.jsx";
 import Icon from "../../components/icons/Icon.jsx";
 import { money } from "../../utils/format.js";
 
-export default function OrderTracking({ order, onRefresh, go, notifyPermission, onEnableNotify }) {
+export default function OrderTracking({ order, loading, onRefresh, go, notifyPermission, onEnableNotify }) {
+  if (!order && loading) {
+    return <div className="wrap section-tight"><EmptyState icon="clock" title="Loading your order…" text="Fetching the latest status." /></div>;
+  }
   if (!order) {
     return (
       <div className="wrap section-tight">
@@ -47,8 +50,9 @@ export default function OrderTracking({ order, onRefresh, go, notifyPermission, 
         </div>
         <div style={{ borderTop: "1px solid var(--border)", paddingTop: 16, marginTop: 6 }}>
           {order.items.map((it, i) => (
-            <div key={i} style={{ display: "flex", justifyContent: "space-between", fontSize: 14, padding: "4px 0", color: "var(--text-secondary)" }}>
+            <div key={i} style={{ fontSize: 14, padding: "4px 0", color: "var(--text-secondary)" }}>
               <span>{it.qty} × {it.name}</span>
+              {it.note && <div className="item-note">Note: {it.note}</div>}
             </div>
           ))}
           <div style={{ display: "flex", justifyContent: "space-between", fontWeight: 800, fontSize: 17, marginTop: 10 }}>

@@ -5,6 +5,8 @@ import { CANTEENS } from "./data/canteens.js";
 import { useToasts } from "./hooks/useToasts.js";
 import { useOrderAlerts, useOrderStatusAlerts, unlockAudio } from "./hooks/useOrderAlerts.js";
 import { nextStatus } from "./utils/format.js";
+import { hashFor, parseHash, parseQrLink } from "./utils/route.js";
+import useScrollReveal from "./hooks/useReveal.js";
 
 import Navbar from "./components/layout/Navbar.jsx";
 import Footer from "./components/layout/Footer.jsx";
@@ -27,10 +29,9 @@ import StaffLogin from "./pages/staff/StaffLogin.jsx";
 import StaffDashboard from "./pages/staff/StaffDashboard.jsx";
 import OrderListPage from "./pages/staff/OrderListPage.jsx";
 import MenuManagement from "./pages/staff/MenuManagement.jsx";
-import SearchSortDemo from "./pages/staff/SearchSortDemo.jsx";
-import DataStructuresDemo from "./pages/staff/DataStructuresDemo.jsx";
+import StaffSettings from "./pages/staff/StaffSettings.jsx";
 
-const STAFF_VIEWS = ["staffDashboard", "staffPending", "staffProcessing", "staffCompleted", "staffMenu", "staffSearchSort", "staffDataStructures"];
+const STAFF_VIEWS = ["staffDashboard", "staffPending", "staffProcessing", "staffCompleted", "staffMenu", "staffSettings"];
 
 const ORDER_POLL_MS = 8000;
 
@@ -46,22 +47,58 @@ const savedStaffSession = (() => {
 })();
 setStaffToken(savedStaffSession?.token ?? null);
 
+// The customer's canteen, cart, last order and QR table survive a refresh, so
+// someone waiting for food never loses track of their order.
+const CUSTOMER_KEY = "qb_customer";
+const savedCustomer = (() => {
+  try {
+    const s = JSON.parse(localStorage.getItem(CUSTOMER_KEY));
+    return s && typeof s === "object" ? s : {};
+  } catch {
+    return {};
+  }
+})();
+
+const CANTEEN_IDS = CANTEENS.map((c) => c.id);
+const MAX_TABLE_NUMBER = 100; // matches OrderService.MAX_TABLE_NUMBER
+
+// Where the app opens: a table's QR link, else the URL hash, else (for a
+// signed-in staff member) their dashboard. Staff pages need a session.
+const qrLink = parseQrLink(window.location.search, CANTEEN_IDS, MAX_TABLE_NUMBER);
+const initialRoute = (() => {
+  if (qrLink) return { view: "menu", canteen: qrLink.canteen };
+  const r = parseHash(window.location.hash, CANTEEN_IDS);
+  if (r.view === "landing" && savedStaffSession && !window.location.hash.replace(/^#\/?/, "")) return { view: "staffDashboard" };
+  if (STAFF_VIEWS.includes(r.view) && !savedStaffSession) return { view: "staffLogin" };
+  if (r.view === "staffLogin" && savedStaffSession) return { view: "staffDashboard" };
+  return r;
+})();
+const initialCanteen = initialRoute.canteen ?? (CANTEEN_IDS.includes(savedCustomer.canteenId) ? savedCustomer.canteenId : "upper");
+// A QR code for a different canteen starts a fresh cart (the old items can't be ordered there).
+const initialCart = Array.isArray(savedCustomer.cart) && initialCanteen === savedCustomer.canteenId ? savedCustomer.cart : [];
+const initialQrTable = qrLink ? qrLink.table : (savedCustomer.qrTable ?? null);
+
 export default function App() {
-  const [view, setView] = useState(savedStaffSession ? "staffDashboard" : "landing");
+  const [view, setView] = useState(initialRoute.view);
   const [menuItems, setMenuItems] = useState([]);
   const [loadingMenu, setLoadingMenu] = useState(true);
   const [orders, setOrders] = useState([]);
-  const [canteenId, setCanteenId] = useState("upper");
-  const [cart, setCart] = useState([]); // { id, qty, note }
-  const [tableNumber, setTableNumber] = useState(null);
+  const [canteenId, setCanteenId] = useState(initialCanteen);
+  const [cart, setCart] = useState(initialCart); // { id, qty, note }
+  // The table from the QR code the customer scanned, if any; it stays chosen
+  // for their next order too, since they're still sitting there.
+  const [qrTable] = useState(initialQrTable);
+  const [tableNumber, setTableNumber] = useState(initialQrTable);
   const [detailItem, setDetailItem] = useState(null);
-  const [currentOrder, setCurrentOrder] = useState(null); // last placed order id
+  const [currentOrder, setCurrentOrder] = useState(savedCustomer.currentOrder ?? null); // last placed order id
   const [staffOrderDetail, setStaffOrderDetail] = useState(null);
   const [deletingOrder, setDeletingOrder] = useState(null);
   const [staffAuthed, setStaffAuthed] = useState(!!savedStaffSession);
   const [staffCanteenId, setStaffCanteenId] = useState(savedStaffSession?.canteenId ?? null);
   const [staffOrdersLoaded, setStaffOrdersLoaded] = useState(false);
+  const [staffProfile, setStaffProfile] = useState(null); // { staffId, canteenId, displayName, passwordChangedAt }
   const { toasts, push } = useToasts();
+  useScrollReveal();
 
   const activeCanteenId = staffAuthed ? staffCanteenId : canteenId;
 
@@ -93,7 +130,13 @@ export default function App() {
   };
 
   useEffect(() => {
-    if (staffAuthed) loadStaffOrders();
+    if (!staffAuthed) return;
+    loadStaffOrders();
+    // The profile only personalises the console (name in greeting/sidebar),
+    // so a failure other than an expired session is ignored.
+    Api.staffProfile().then(setStaffProfile).catch((err) => {
+      if (err.status === 401) endStaffSession("Your session has expired. Please log in again.");
+    });
   }, [staffAuthed]);
 
   // Keep orders live while someone is watching them: staff see new orders
@@ -114,11 +157,61 @@ export default function App() {
     return () => clearInterval(id);
   }, [watching, currentOrder]);
 
-  const go = (v, opts) => {
-    setView(v);
-    window.scrollTo({ top: 0, behavior: "instant" });
-    if (opts && opts.canteen) setCanteenId(opts.canteen);
+  // Switching canteen empties the cart: its items belong to the other
+  // canteen's menu and that order would be refused.
+  const switchCanteen = (id) => {
+    if (id === canteenId) return;
+    if (cart.length > 0) push(`Your cart was cleared because you switched to ${CANTEENS.find((c) => c.id === id)?.name ?? "another canteen"}.`);
+    setCart([]);
+    setCanteenId(id);
   };
+
+  const showView = (v, scrollTo) => {
+    setView(v);
+    if (scrollTo) setTimeout(() => document.getElementById(scrollTo)?.scrollIntoView({ behavior: "smooth" }), 60);
+    else window.scrollTo({ top: 0, behavior: "instant" });
+  };
+
+  const go = (v, opts = {}) => {
+    if (opts.canteen) switchCanteen(opts.canteen);
+    showView(v, opts.scrollTo);
+    const hash = hashFor(v, opts.canteen ?? canteenId);
+    if (window.location.hash !== hash) window.history.pushState(null, "", hash);
+  };
+
+  // Browser Back/Forward: show whatever page the URL now names.
+  useEffect(() => {
+    const onPop = () => {
+      const r = parseHash(window.location.hash, CANTEEN_IDS);
+      let v = r.view;
+      if (STAFF_VIEWS.includes(v) && !staffAuthed) v = "staffLogin";
+      else if (v === "staffLogin" && staffAuthed) v = "staffDashboard";
+      if (r.canteen) switchCanteen(r.canteen);
+      showView(v);
+    };
+    window.addEventListener("popstate", onPop);
+    return () => window.removeEventListener("popstate", onPop);
+  });
+
+  // Put the opening page in the address bar (and drop a QR link's ?canteen=…&table=…).
+  useEffect(() => {
+    window.history.replaceState(null, "", window.location.pathname + hashFor(initialRoute.view, initialCanteen));
+  }, []);
+
+  useEffect(() => {
+    try {
+      localStorage.setItem(CUSTOMER_KEY, JSON.stringify({ canteenId, cart, currentOrder, qrTable }));
+    } catch { /* storage unavailable: the app still works, it just won't remember */ }
+  }, [canteenId, cart, currentOrder, qrTable]);
+
+  // After a refresh only the order id is remembered; fetch the order itself.
+  // A 404 means staff removed it, so stop tracking it.
+  useEffect(() => {
+    if (!currentOrder) return;
+    loadTrackedOrder().catch((err) => {
+      if (err.status === 404) setCurrentOrder(null);
+    });
+  }, [currentOrder]);
 
   const addToCart = (item, qty = 1, note = "") => {
     setCart((c) => {
@@ -147,14 +240,14 @@ export default function App() {
     const newOrder = {
       canteenId,
       tableNumber,
-      items: cart.map((c) => ({ menuItemId: c.id, qty: c.qty })),
+      items: cart.map((c) => ({ menuItemId: c.id, qty: c.qty, note: c.note || null })),
     };
     try {
       const saved = await Api.createOrder(newOrder);
       setOrders((o) => [saved, ...o]);
       setCurrentOrder(saved.id);
       setCart([]);
-      setTableNumber(null);
+      setTableNumber(qrTable);
       push("Order placed successfully.", "success");
       go("confirmation");
     } catch (err) {
@@ -188,6 +281,7 @@ export default function App() {
     setStaffToken(null);
     setStaffAuthed(false);
     setStaffCanteenId(null);
+    setStaffProfile(null);
     setOrders([]);
     setStaffOrdersLoaded(false);
     try { localStorage.removeItem(STAFF_SESSION_KEY); } catch { /* storage unavailable */ }
@@ -255,6 +349,7 @@ export default function App() {
   // Clicking a new-order alert (card or system notification) opens that order.
   const openAlertedOrder = useCallback((order) => {
     setView("staffPending");
+    if (window.location.hash !== hashFor("staffPending")) window.history.pushState(null, "", hashFor("staffPending"));
     setStaffOrderDetail(order);
   }, []);
   const alerts = useOrderAlerts(staffOrders, staffAuthed && staffOrdersLoaded, openAlertedOrder);
@@ -266,8 +361,14 @@ export default function App() {
     const staffCanteenName = CANTEENS.find((c) => c.id === staffCanteenId)?.name;
     body = (
       <StaffShell view={view} go={go} orders={staffOrders} onLogout={staffLogout} canteenName={staffCanteenName}
+        displayName={staffProfile?.displayName}
         alertsOn={alerts.enabled} onToggleAlerts={alerts.toggle} notifyPermission={alerts.permission}>
-        {view === "staffDashboard" && <StaffDashboard orders={staffOrders} go={go} />}
+        {view === "staffDashboard" && <StaffDashboard orders={staffOrders} go={go} displayName={staffProfile?.displayName} />}
+        {view === "staffSettings" && (
+          <StaffSettings profile={staffProfile} canteenName={staffCanteenName} onProfileChange={setStaffProfile}
+            push={push} onActionFailed={staffActionFailed} onLogout={staffLogout}
+            alertsOn={alerts.enabled} onToggleAlerts={alerts.toggle} notifyPermission={alerts.permission} />
+        )}
         {view === "staffPending" && (
           <OrderListPage title="Pending Orders" subtitle="New orders waiting to be started." orders={staffOrders} status="Pending"
             advance={advanceOrderStatus} actionLabel="Start Preparing" openDetails={setStaffOrderDetail} />
@@ -284,8 +385,6 @@ export default function App() {
           <MenuManagement menuItems={menuItems} setMenuItems={setMenuItems} push={push} canteenId={staffCanteenId}
             onActionFailed={staffActionFailed} />
         )}
-        {view === "staffSearchSort" && <SearchSortDemo orders={staffOrders} />}
-        {view === "staffDataStructures" && <DataStructuresDemo orders={staffOrders} push={push} onOrdersChanged={loadStaffOrders} />}
       </StaffShell>
     );
   } else {
@@ -316,13 +415,13 @@ export default function App() {
         )}
         {view === "confirmation" && (
           <>
-            <OrderConfirmation order={trackedOrder} go={go} notifyPermission={statusAlerts.permission} onEnableNotify={statusAlerts.requestNotify} />
+            <OrderConfirmation order={trackedOrder} loading={!!currentOrder && !trackedOrder} go={go} notifyPermission={statusAlerts.permission} onEnableNotify={statusAlerts.requestNotify} />
             <Footer go={go} staffAuthed={staffAuthed} />
           </>
         )}
         {view === "tracking" && (
           <>
-            <OrderTracking order={trackedOrder} onRefresh={refreshOrders} go={go} notifyPermission={statusAlerts.permission} onEnableNotify={statusAlerts.requestNotify} />
+            <OrderTracking order={trackedOrder} loading={!!currentOrder && !trackedOrder} onRefresh={refreshOrders} go={go} notifyPermission={statusAlerts.permission} onEnableNotify={statusAlerts.requestNotify} />
             <Footer go={go} staffAuthed={staffAuthed} />
           </>
         )}

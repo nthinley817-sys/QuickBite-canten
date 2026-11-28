@@ -2,7 +2,10 @@ import EmptyState from "../../components/common/EmptyState.jsx";
 import Icon from "../../components/icons/Icon.jsx";
 import { money, orderDate, orderTime } from "../../utils/format.js";
 
-export default function OrderConfirmation({ order, go, notifyPermission, onEnableNotify }) {
+export default function OrderConfirmation({ order, loading, go, notifyPermission, onEnableNotify }) {
+  if (!order && loading) {
+    return <div className="wrap section-tight"><EmptyState icon="receipt" title="Loading your order…" text="One moment." /></div>;
+  }
   if (!order) {
     return (
       <div className="wrap section-tight">
@@ -33,8 +36,9 @@ export default function OrderConfirmation({ order, go, notifyPermission, onEnabl
 
         <div style={{ textAlign: "left", borderTop: "1px solid var(--border)", borderBottom: "1px solid var(--border)", padding: "16px 0", margin: "0 0 20px" }}>
           {order.items.map((it, idx) => (
-            <div key={idx} style={{ display: "flex", justifyContent: "space-between", fontSize: 14.5, padding: "4px 0" }}>
+            <div key={idx} style={{ fontSize: 14.5, padding: "4px 0" }}>
               <span>{it.qty} × {it.name}</span>
+              {it.note && <div className="item-note">Note: {it.note}</div>}
             </div>
           ))}
         </div>

@@ -74,7 +74,8 @@ public class DataSeeder implements CommandLineRunner {
      * Real staff logins come from environment variables (e.g. UPPER_STAFF_ID /
      * UPPER_STAFF_PASSWORD on Render), never from source code. When both are
      * set, that canteen's account is updated to match on every startup, so the
-     * seeded demo password stops working. Unset means "keep the demo login",
+     * seeded demo password stops working — except a password staff changed in
+     * Settings, which is kept. Unset means "keep the demo login",
      * which is what local development uses.
      */
     private void applyConfiguredStaffLogin(String canteenId, String staffId, String password) {
@@ -91,7 +92,11 @@ public class DataSeeder implements CommandLineRunner {
         // One login per canteen: drop any older accounts (e.g. the demo one).
         accounts.stream().skip(1).forEach(staffRepo::delete);
         account.setStaffId(staffId.trim());
-        if (!encoder.matches(password, account.getPasswordHash())) {
+        // The environment password is only the starting password: once staff
+        // change it in Settings, a restart must not quietly undo that.
+        if (account.getPasswordChangedAt() != null) {
+            log.info("Staff password for canteen '{}' was changed in the app; keeping it.", canteenId);
+        } else if (!encoder.matches(password, account.getPasswordHash())) {
             account.setPasswordHash(encoder.encode(password));
         }
         staffRepo.save(account);

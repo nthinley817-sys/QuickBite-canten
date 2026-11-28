@@ -31,7 +31,12 @@ export default function OrderDetailsModal({ order, onClose, advance, onDelete, o
             </span>
           </div>
           {order.items.map((it, i) => (
-            <div className="detail-row" key={i}><span className="lbl">{it.qty} × {it.name}</span></div>
+            <div className="detail-row" key={i}>
+              <span className="lbl">
+                {it.qty} × {it.name}
+                {it.note && <span className="item-note item-note-staff">Note: {it.note}</span>}
+              </span>
+            </div>
           ))}
           <div className="detail-row"><span style={{ fontWeight: 800 }}>Total</span><span style={{ fontWeight: 800 }}>{money(order.total)}</span></div>
         </div>

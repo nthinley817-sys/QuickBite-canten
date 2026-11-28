@@ -23,14 +23,6 @@ export const orderDateTime = (order) => {
 // button and staff action buttons so both views advance the same mock order.
 export const nextStatus = { Pending: "Processing", Processing: "Completed", Completed: "Completed" };
 
-// Simple demo hash function for the Data Structure Monitor's bucket visualization.
-// This is a UI demonstration only — it is NOT a real hash table implementation.
-export const simpleHash = (str) => {
-  let sum = 0;
-  for (const c of str) sum += c.charCodeAt(0);
-  return sum % 10;
-};
-
 // Oldest first. ISO timestamps sort correctly as strings; older orders without
 // one fall back to their display time.
 export const byPlacedAt = (a, b) => (a.placedAt || a.time || "").localeCompare(b.placedAt || b.time || "");

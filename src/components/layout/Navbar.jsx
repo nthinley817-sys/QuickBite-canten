@@ -38,6 +38,10 @@ export default function Navbar({ cartCount, go, view, onOpenCart }) {
               <span className="desktop-only" style={{ display: "inline" }}>Cart</span>
               <span className="count">{cartCount}</span>
             </button>
+            <span className="nav-college" title="Gyalpozhing College of Information Technology">
+              <img className="nav-college-full" src="/gcit-logo-dark.png" alt="Gyalpozhing College of Information Technology" />
+              <img className="nav-college-mark" src="/gcit-emblem-dark.png" alt="GCIT" />
+            </span>
           </div>
         </div>
       </header>

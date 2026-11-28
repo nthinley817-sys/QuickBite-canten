@@ -10,6 +10,7 @@ export default function Footer({ go, staffAuthed }) {
               <Logomark /> QuickBite
             </div>
             <p style={{ maxWidth: 220 }}>Smart ordering for a better canteen experience.</p>
+            <img className="footer-college" src="/gcit-logo-dark.png" alt="Gyalpozhing College of Information Technology" />
           </div>
           <div>
             <h5>Links</h5>
@@ -31,7 +32,7 @@ export default function Footer({ go, staffAuthed }) {
         </div>
         <div className="footer-bottom">
           <span>© 2026 QuickBite</span>
-          <span>Frontend prototype · Java backend integration ready</span>
+          <span>Made at Gyalpozhing College of IT</span>
         </div>
       </div>
     </footer>

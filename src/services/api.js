@@ -42,14 +42,12 @@ export const Api = {
   createMenuItem: (item) => request("/menu", { method: "POST", body: JSON.stringify(item) }),
   updateMenuItem: (item) => request(`/menu/${item.id}`, { method: "PUT", body: JSON.stringify(item) }),
   deleteMenuItem: (id) => request(`/menu/${id}`, { method: "DELETE" }),
-  // Staff only: QuickBite's Java data structures (backend com.quickbite.dsa)
-  // run over the signed-in canteen's live orders and menu.
-  dsaQueue: () => request("/dsa/queue"),
-  dsaProcessNext: () => request("/dsa/queue/process-next", { method: "POST" }),
-  dsaPriority: () => request("/dsa/priority"),
-  dsaHash: (key) => request(key ? `/dsa/hash?key=${encodeURIComponent(key)}` : "/dsa/hash"),
-  dsaSorted: (by, dir) => request(`/dsa/orders/sorted?by=${encodeURIComponent(by)}&dir=${encodeURIComponent(dir)}`),
-  dsaSearch: (q) => request(`/dsa/orders/search?q=${encodeURIComponent(q)}`),
   staffLogin: (staffId, password) =>
     request("/staff/login", { method: "POST", body: JSON.stringify({ staffId, password }) }),
+  // Staff only: the signed-in staff member's own account.
+  staffProfile: () => request("/staff/me"),
+  updateStaffProfile: (displayName) =>
+    request("/staff/me", { method: "PUT", body: JSON.stringify({ displayName }) }),
+  changeStaffPassword: (currentPassword, newPassword) =>
+    request("/staff/me/password", { method: "POST", body: JSON.stringify({ currentPassword, newPassword }) }),
 };

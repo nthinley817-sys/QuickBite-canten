@@ -7,7 +7,6 @@ import { CATEGORIES } from "../../data/menu.js";
 import { CANTEENS } from "../../data/canteens.js";
 import { IMG } from "../../data/images.js";
 import { money } from "../../utils/format.js";
-import useReveal from "../../hooks/useReveal.js";
 
 export default function MenuPage({ menuItems, canteenId, cart, addToCart, updateQty, go, openDetail, loading }) {
   const [search, setSearch] = useState("");
@@ -33,7 +32,6 @@ export default function MenuPage({ menuItems, canteenId, cart, addToCart, update
     return Array.from(map.entries());
   }, [filtered]);
 
-  const revealRef = useReveal([grouped, loading]);
 
   return (
     <div>
@@ -62,7 +60,7 @@ export default function MenuPage({ menuItems, canteenId, cart, addToCart, update
         </div>
       </div>
 
-      <div className="wrap" style={{ paddingTop: 24, paddingBottom: 60 }} ref={revealRef}>
+      <div className="wrap" style={{ paddingTop: 24, paddingBottom: 60 }}>
         {loading ? (
           <Skeleton />
         ) : filtered.length === 0 ? (

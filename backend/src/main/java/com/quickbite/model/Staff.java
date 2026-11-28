@@ -7,6 +7,8 @@ import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
 import jakarta.persistence.Table;
 
+import java.time.Instant;
+
 /**
  * Staff login account. The frontend's demo login currently checks a
  * hardcoded "staff" / "staff123" pair client-side; this table lets that
@@ -30,6 +32,17 @@ public class Staff {
     @Column(name = "canteen_id", nullable = false)
     private String canteenId;
 
+    /** Name shown in the staff console greeting and sidebar; optional. */
+    @Column(name = "display_name")
+    private String displayName;
+
+    /**
+     * Set when staff change their password in the app. Once set, the
+     * environment-configured password no longer overwrites it on startup.
+     */
+    @Column(name = "password_changed_at")
+    private Instant passwordChangedAt;
+
     public Staff() {
     }
 
@@ -50,4 +63,10 @@ public class Staff {
 
     public String getCanteenId() { return canteenId; }
     public void setCanteenId(String canteenId) { this.canteenId = canteenId; }
+
+    public String getDisplayName() { return displayName; }
+    public void setDisplayName(String displayName) { this.displayName = displayName; }
+
+    public Instant getPasswordChangedAt() { return passwordChangedAt; }
+    public void setPasswordChangedAt(Instant passwordChangedAt) { this.passwordChangedAt = passwordChangedAt; }
 }

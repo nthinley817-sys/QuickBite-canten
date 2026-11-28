@@ -34,6 +34,7 @@ public class OrderService {
     private static final Set<String> PRIORITIES = Set.of("Normal", "High");
     private static final int MAX_TABLE_NUMBER = 100;
     private static final int MAX_ITEM_QTY = 50;
+    private static final int MAX_NOTE_LENGTH = 200;
 
     private final OrderRepository repository;
     private final MenuItemRepository menuRepository;
@@ -97,6 +98,7 @@ public class OrderService {
             total += menuItem.getPrice() * i.qty();
             OrderItem oi = new OrderItem(menuItem.getName(), i.qty());
             oi.setMenuItemId(menuItem.getId());
+            oi.setNote(cleanNote(i.note()));
             oi.setOrder(order);
             items.add(oi);
         }
@@ -164,9 +166,19 @@ public class OrderService {
 
     public OrderDto toDto(Order o) {
         List<OrderItemDto> items = o.getItems().stream()
-                .map(i -> new OrderItemDto(i.getMenuItemId(), i.getName(), i.getQty()))
+                .map(i -> new OrderItemDto(i.getMenuItemId(), i.getName(), i.getQty(), i.getNote()))
                 .toList();
         return new OrderDto(o.getId(), o.getCanteen(), o.getCanteenId(), items, o.getTotal(), o.getStatus(), o.getPriority(), o.getTime(), o.getTableNumber(),
                 o.getCreatedAt() == null ? null : o.getCreatedAt().toString());
+    }
+
+    /** Blank notes are stored as null; over-long ones are refused rather than cut off mid-request. */
+    private static String cleanNote(String note) {
+        if (note == null || note.isBlank()) return null;
+        String trimmed = note.strip();
+        if (trimmed.length() > MAX_NOTE_LENGTH) {
+            throw new IllegalArgumentException("Item notes must be " + MAX_NOTE_LENGTH + " characters or fewer.");
+        }
+        return trimmed;
     }
 }

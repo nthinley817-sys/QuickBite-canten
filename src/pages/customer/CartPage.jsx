@@ -14,6 +14,8 @@ export default function CartPage({ cart, menuItems, updateQty, removeItem, go, p
   const subtotal = items.reduce((s, i) => s + i.menuItem.price * i.qty, 0);
 
   const itemCount = items.reduce((s, i) => s + i.qty, 0);
+  // A table QR code can name a table beyond the usual list; keep it selectable.
+  const tables = tableNumber && !TABLE_NUMBERS.includes(tableNumber) ? [...TABLE_NUMBERS, tableNumber] : TABLE_NUMBERS;
 
   // Placing an order goes through a confirmation step, and the button locks
   // while the request is in flight so a double tap can't send it twice.
@@ -42,7 +44,8 @@ export default function CartPage({ cart, menuItems, updateQty, removeItem, go, p
 
   return (
     <div className="wrap section-tight cart-page">
-      <h1 style={{ fontSize: 30, marginBottom: 26 }}>Your Cart</h1>
+      <h1 style={{ fontSize: 30, marginBottom: 6 }}>Your Cart</h1>
+      <p style={{ color: "var(--text-secondary)", marginBottom: 26 }}>Ordering from <strong style={{ color: "var(--text)" }}>{canteenName}</strong></p>
       <div className="cart-layout">
         <div>
           {items.map((i) => (
@@ -57,9 +60,9 @@ export default function CartPage({ cart, menuItems, updateQty, removeItem, go, p
                 <span className="price" style={{ fontSize: 15 }}>{money(i.menuItem.price * i.qty)}</span>
                 <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
                   <div className="qty-stepper" style={{ height: 32 }}>
-                    <button onClick={() => updateQty(i.id, -1)}><Icon name="minus" size={13} /></button>
-                    <span style={{ fontSize: 13 }}>{i.qty}</span>
-                    <button onClick={() => updateQty(i.id, 1)}><Icon name="plus" size={13} /></button>
+                    <button onClick={() => updateQty(i.id, -1)} aria-label={`One less ${i.menuItem.name}`}><Icon name="minus" size={13} /></button>
+                    <span style={{ fontSize: 13 }} aria-live="polite">{i.qty}</span>
+                    <button onClick={() => updateQty(i.id, 1)} aria-label={`One more ${i.menuItem.name}`}><Icon name="plus" size={13} /></button>
                   </div>
                   <button className="remove-link" onClick={() => removeItem(i.id)}>Remove</button>
                 </div>
@@ -77,7 +80,7 @@ export default function CartPage({ cart, menuItems, updateQty, removeItem, go, p
               <label htmlFor="tableNumber">Table Number</label>
               <select id="tableNumber" value={tableNumber || ""} onChange={(e) => setTableNumber(Number(e.target.value) || null)}>
                 <option value="" disabled>Select your table</option>
-                {TABLE_NUMBERS.map((n) => <option key={n} value={n}>Table {n}</option>)}
+                {tables.map((n) => <option key={n} value={n}>Table {n}</option>)}
               </select>
             </div>
             <button className="btn btn-primary btn-block" style={{ marginTop: 16 }} disabled={!tableNumber} onClick={() => setConfirming(true)}>Place Order</button>
@@ -93,7 +96,7 @@ export default function CartPage({ cart, menuItems, updateQty, removeItem, go, p
               aria-label="Table Number"
             >
               <option value="" disabled>Select your table</option>
-              {TABLE_NUMBERS.map((n) => <option key={n} value={n}>Table {n}</option>)}
+              {tables.map((n) => <option key={n} value={n}>Table {n}</option>)}
             </select>
           </div>
           <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 16 }}>

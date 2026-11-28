@@ -27,6 +27,10 @@ public class OrderItem {
 
     private int qty;
 
+    /** Customer's request for this line, e.g. "less spicy"; null when none. */
+    @Column(name = "note", length = 200)
+    private String note;
+
     @ManyToOne
     @JoinColumn(name = "order_id")
     @JsonIgnore
@@ -51,6 +55,9 @@ public class OrderItem {
 
     public int getQty() { return qty; }
     public void setQty(int qty) { this.qty = qty; }
+
+    public String getNote() { return note; }
+    public void setNote(String note) { this.note = note; }
 
     public Order getOrder() { return order; }
     public void setOrder(Order order) { this.order = order; }

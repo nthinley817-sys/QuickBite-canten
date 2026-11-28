@@ -8,11 +8,9 @@ export const STAFF_NAV = [
   { id: "staffProcessing", label: "Processing", icon: "refresh" },
   { id: "staffCompleted", label: "Completed", icon: "checkCircle" },
   { id: "staffMenu", label: "Menu Management", icon: "list" },
-  { id: "staffSearchSort", label: "Search & Sort", icon: "search" },
-  { id: "staffDataStructures", label: "Data Structures", icon: "layers" },
 ];
 
-export default function StaffShell({ view, go, children, orders, onLogout, canteenName, alertsOn, onToggleAlerts, notifyPermission }) {
+export default function StaffShell({ view, go, children, orders, onLogout, canteenName, displayName, alertsOn, onToggleAlerts, notifyPermission }) {
   const [drawer, setDrawer] = useState(false);
   const pendingCount = orders.filter((o) => o.status === "Pending").length;
   return (
@@ -29,8 +27,11 @@ export default function StaffShell({ view, go, children, orders, onLogout, cante
         ))}
         <div className="side-foot">
           <a className="side-link" onClick={() => go("landing")}><Icon name="home" size={17} /> Exit to Customer View</a>
-          <a className="side-link"><Icon name="settings" size={17} /> Settings</a>
-          <div className="side-link" style={{ cursor: "default" }}><Icon name="user" size={17} /> {canteenName || "Canteen Team"}</div>
+          <a className={`side-link ${view === "staffSettings" ? "active" : ""}`} onClick={() => go("staffSettings")}><Icon name="settings" size={17} /> Settings</a>
+          <a className="side-link side-user" onClick={() => go("staffSettings")} title="Edit your profile">
+            <Icon name="user" size={17} />
+            <span>{displayName || "Canteen Team"}<small>{canteenName || "Canteen"}</small></span>
+          </a>
           <a className="side-link" onClick={onLogout}><Icon name="logout" size={17} /> Log Out</a>
         </div>
       </aside>
@@ -71,6 +72,7 @@ export default function StaffShell({ view, go, children, orders, onLogout, cante
             ))}
             <div className="side-foot">
               <a className="side-link" onClick={() => { go("landing"); setDrawer(false); }}><Icon name="home" size={17} /> Exit to Customer View</a>
+              <a className={`side-link ${view === "staffSettings" ? "active" : ""}`} onClick={() => { go("staffSettings"); setDrawer(false); }}><Icon name="settings" size={17} /> Settings</a>
               <a className="side-link" onClick={() => { setDrawer(false); onLogout(); }}><Icon name="logout" size={17} /> Log Out</a>
             </div>
           </div>
@@ -78,7 +80,7 @@ export default function StaffShell({ view, go, children, orders, onLogout, cante
       )}
 
       <nav className="staff-mobile-nav">
-        {STAFF_NAV.slice(0, 5).map((n) => (
+        {STAFF_NAV.map((n) => (
           <a key={n.id} className={view === n.id ? "active" : ""} onClick={() => go(n.id)}>
             <Icon name={n.icon} size={19} />{n.label.split(" ")[0]}
           </a>
