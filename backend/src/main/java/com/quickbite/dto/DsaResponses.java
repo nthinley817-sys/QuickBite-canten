@@ -42,4 +42,13 @@ public final class DsaResponses {
     public record SearchView(String algorithm, String query, boolean found, OrderDto order, int steps,
                              int searchedCount) {
     }
+
+    /** The order a data structure handed out ("Start next" / "Complete next") and how many are left in it. */
+    public record ServedView(OrderDto order, String structure, int remaining) {
+    }
+
+    /** A table's open orders, found in a hash table keyed by table number. */
+    public record TableLookupView(int table, boolean found, List<OrderDto> orders, int bucket, int comparisons,
+                                  int bucketCount, String structure) {
+    }
 }

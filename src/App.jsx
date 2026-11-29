@@ -400,15 +400,18 @@ export default function App() {
         )}
         {view === "staffPending" && (
           <OrderListPage title="Pending Orders" subtitle="New orders waiting to be started." orders={staffOrders} status="Pending"
-            advance={advanceOrderStatus} actionLabel="Start Preparing" openDetails={setStaffOrderDetail} onSetPaid={setOrderPaid} />
+            advance={advanceOrderStatus} actionLabel="Start Preparing" openDetails={setStaffOrderDetail} onSetPaid={setOrderPaid}
+            onChanged={loadStaffOrders} push={push} onActionFailed={staffActionFailed} />
         )}
         {view === "staffProcessing" && (
           <OrderListPage title="Processing Orders" subtitle="Orders currently being prepared." orders={staffOrders} status="Processing"
-            advance={advanceOrderStatus} actionLabel="Mark Completed" openDetails={setStaffOrderDetail} onSetPaid={setOrderPaid} />
+            advance={advanceOrderStatus} actionLabel="Mark Completed" openDetails={setStaffOrderDetail} onSetPaid={setOrderPaid}
+            onChanged={loadStaffOrders} push={push} onActionFailed={staffActionFailed} />
         )}
         {view === "staffCompleted" && (
           <OrderListPage title="Completed Orders" subtitle="Orders ready and served to the table." orders={staffOrders} status="Completed"
-            advance={advanceOrderStatus} actionLabel={null} openDetails={setStaffOrderDetail} onDelete={setDeletingOrder} onSetPaid={setOrderPaid} />
+            advance={advanceOrderStatus} actionLabel={null} openDetails={setStaffOrderDetail} onDelete={setDeletingOrder} onSetPaid={setOrderPaid}
+            onChanged={loadStaffOrders} push={push} onActionFailed={staffActionFailed} />
         )}
         {view === "staffMenu" && (
           <MenuManagement menuItems={menuItems} setMenuItems={setMenuItems} push={push} canteenId={staffCanteenId}

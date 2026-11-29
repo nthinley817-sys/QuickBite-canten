@@ -603,6 +603,18 @@ p{margin:0;}
 .pay-btn{border-color:var(--success);color:var(--success);}
 .pay-btn:hover{background:var(--success);color:#fff;border-color:var(--success);}
 
+/* Order lists: search + next/sort controls, the "which algorithm" line, and the next-up card */
+.list-toolbar{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-bottom:10px;}
+.list-toolbar .order-search{margin:0;flex:1 1 260px;}
+.sort-select{display:flex;align-items:center;gap:8px;font-size:13px;font-weight:600;color:var(--text-secondary);}
+.sort-select select{height:40px;padding:0 12px;border-radius:10px;border:1.5px solid var(--border);background:var(--card);font-size:14px;color:var(--text);}
+.algo-note{display:flex;align-items:flex-start;gap:7px;margin:0 0 18px;font-size:12.5px;line-height:1.5;color:var(--text-secondary);}
+.algo-note svg{flex-shrink:0;margin-top:2px;color:var(--primary-deep);}
+.order-card{position:relative;}
+.order-card.is-next{border-color:var(--primary);box-shadow:0 0 0 3px #FFF0E2;}
+.next-badge{position:absolute;top:-10px;right:14px;padding:3px 10px;border-radius:999px;background:var(--primary);color:#fff;font-size:11.5px;font-weight:700;letter-spacing:.02em;}
+@media(max-width:560px){.list-toolbar > .btn,.sort-select{width:100%;}.sort-select select{flex:1;}}
+
 /* Order numbers, item notes and order search */
 .order-no{font-weight:700;color:var(--text);font-variant-numeric:tabular-nums;}
 .item-note{font-size:12.5px;font-style:italic;color:var(--primary-deep);margin-top:2px;}

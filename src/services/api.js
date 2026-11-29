@@ -46,6 +46,15 @@ export const Api = {
     request(`/orders/${id}/payment`, { method: "PATCH", body: JSON.stringify({ paid }) }),
   // Staff only: today's orders and money for the signed-in canteen.
   getOrderSummary: () => request("/orders/summary"),
+  // Staff only: QuickBite's own Java data structures (backend com.quickbite.dsa),
+  // used by the real order pages.
+  dsaPriority: () => request("/dsa/priority"),                              // Pending: binary heap serve order
+  dsaStartNext: () => request("/dsa/priority/start-next", { method: "POST" }), // heap poll() -> Processing
+  dsaProcessingQueue: () => request("/dsa/processing"),                     // Processing: FIFO queue
+  dsaCompleteNext: () => request("/dsa/processing/complete-next", { method: "POST" }), // dequeue() -> Completed
+  dsaSorted: (by, dir) => request(`/dsa/orders/sorted?by=${encodeURIComponent(by)}&dir=${encodeURIComponent(dir)}`), // merge sort
+  dsaSearch: (q) => request(`/dsa/orders/search?q=${encodeURIComponent(q)}`), // binary search by order number
+  dsaTable: (n) => request(`/dsa/table?number=${encodeURIComponent(n)}`),     // hash table by table number
   updateOrderPriority: (id, priority) =>
     request(`/orders/${id}/priority`, { method: "PATCH", body: JSON.stringify({ priority }) }),
   createMenuItem: (item) => request("/menu", { method: "POST", body: JSON.stringify(item) }),

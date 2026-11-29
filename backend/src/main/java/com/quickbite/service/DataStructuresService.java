@@ -12,7 +12,9 @@ import com.quickbite.dto.DsaResponses.PriorityView;
 import com.quickbite.dto.DsaResponses.ProcessNextView;
 import com.quickbite.dto.DsaResponses.QueueView;
 import com.quickbite.dto.DsaResponses.SearchView;
+import com.quickbite.dto.DsaResponses.ServedView;
 import com.quickbite.dto.DsaResponses.SortView;
+import com.quickbite.dto.DsaResponses.TableLookupView;
 import com.quickbite.dto.OrderDto;
 import com.quickbite.model.MenuItem;
 import com.quickbite.model.Order;
@@ -21,6 +23,7 @@ import com.quickbite.repository.OrderRepository;
 import org.springframework.stereotype.Service;
 
 import java.time.Instant;
+import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
@@ -98,11 +101,15 @@ public class DataStructuresService {
         this.orderService = orderService;
     }
 
-    // Time: O(n) plus the database query | Space: O(n) | one pass to keep only Pending orders
-    private List<Order> pendingOrders(String canteenId) {
+    // Time: O(n) plus the database query | Space: O(n) | one pass to keep only orders in that status
+    private List<Order> ordersWithStatus(String canteenId, String status) {
         return orderRepository.findByCanteenIdAndRemovedAtIsNull(canteenId).stream()
-                .filter(o -> "Pending".equals(o.getStatus()))
+                .filter(o -> status.equals(o.getStatus()))
                 .toList();
+    }
+
+    private List<Order> pendingOrders(String canteenId) {
+        return ordersWithStatus(canteenId, "Pending");
     }
 
     // Time: O(n * m), m = items per order (small) | Space: O(n) | converts each order once
@@ -116,12 +123,16 @@ public class DataStructuresService {
     }
 
     // Time: O(n log n) | Space: O(n) | filter O(n) + merge sort O(n log n) + n enqueues O(1) each
-    private OrderQueue<Order> buildQueue(String canteenId) {
+    private OrderQueue<Order> buildQueue(String canteenId, String status) {
         OrderQueue<Order> queue = new OrderQueue<>();
-        for (Order o : MergeSort.sort(pendingOrders(canteenId), BY_ARRIVAL)) {
+        for (Order o : MergeSort.sort(ordersWithStatus(canteenId, status), BY_ARRIVAL)) {
             queue.enqueue(o);
         }
         return queue;
+    }
+
+    private OrderQueue<Order> buildQueue(String canteenId) {
+        return buildQueue(canteenId, "Pending");
     }
 
     // Time: O(n) | Space: O(n) | toList walks the queue once
@@ -162,6 +173,67 @@ public class DataStructuresService {
         List<Order> normal = serveOrder.stream().filter(o -> !"High".equals(o.getPriority())).toList();
         return new PriorityView("PriorityOrderQueue (binary min-heap)", heap.size(), dto(heap.peek()),
                 dto(high), dto(normal), dto(serveOrder));
+    }
+
+    // ---- Used by the real staff order pages --------------------------------------------------
+
+    /**
+     * Pending page, "Start next order": the heap decides which order the kitchen
+     * starts next (High priority first, then whoever ordered first) and poll()
+     * takes it out. Pending -> Processing.
+     */
+    // Time: O(n log n) | Space: O(n) | n heap adds O(log n) each + one poll O(log n)
+    public ServedView startNextPending(String canteenId) {
+        PriorityOrderQueue<Order> heap = new PriorityOrderQueue<>(BY_URGENCY);
+        for (Order o : pendingOrders(canteenId)) {
+            heap.add(o);
+        }
+        if (heap.isEmpty()) {
+            throw new IllegalArgumentException("There are no pending orders to start.");
+        }
+        Order next = heap.poll();
+        OrderDto started = orderService.updateStatus(next.getId(), "Processing", canteenId);
+        return new ServedView(started, "PriorityOrderQueue.poll()", heap.size());
+    }
+
+    /** Processing page: orders in the kitchen, in a FIFO queue, so they're finished in the order they came in. */
+    // Time: O(n log n) | Space: O(n) | dominated by the merge sort in buildQueue
+    public QueueView processingQueue(String canteenId) {
+        return view(buildQueue(canteenId, "Processing"));
+    }
+
+    /** Processing page, "Complete next order": dequeue() the front order. Processing -> Completed. */
+    // Time: O(n log n) | Space: O(n) | build the queue O(n log n), dequeue O(1)
+    public ServedView completeNextProcessing(String canteenId) {
+        OrderQueue<Order> queue = buildQueue(canteenId, "Processing");
+        if (queue.isEmpty()) {
+            throw new IllegalArgumentException("There are no orders being prepared.");
+        }
+        Order next = queue.dequeue();
+        OrderDto done = orderService.updateStatus(next.getId(), "Completed", canteenId);
+        return new ServedView(done, "OrderQueue.dequeue()", queue.size());
+    }
+
+    /**
+     * Search box, "table 5": a hash table keyed by table number, each key
+     * holding that table's orders (oldest first), so the lookup goes straight
+     * to one bucket instead of scanning every order.
+     */
+    // Time: O(n log n) to sort and build, O(1) average for the lookup | Space: O(n + b)
+    public TableLookupView ordersAtTable(String canteenId, int table) {
+        ChainedHashTable<String, List<Order>> byTable = new ChainedHashTable<>(INITIAL_BUCKETS);
+        for (Order o : MergeSort.sort(orderRepository.findByCanteenIdAndRemovedAtIsNull(canteenId), BY_ARRIVAL)) {
+            String key = String.valueOf(o.getTableNumber());
+            List<Order> atTable = byTable.get(key);
+            if (atTable == null) {
+                atTable = new ArrayList<>();
+                byTable.put(key, atTable);
+            }
+            atTable.add(o);
+        }
+        ChainedHashTable.Lookup<List<Order>> hit = byTable.lookup(String.valueOf(table));
+        return new TableLookupView(table, hit.found(), hit.found() ? dto(hit.value()) : List.of(),
+                hit.bucket(), hit.comparisons(), byTable.bucketCount(), "ChainedHashTable (key: table number)");
     }
 
     /** Menu items and orders stored in hash tables keyed by id, plus an optional lookup. */
