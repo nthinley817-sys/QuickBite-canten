@@ -103,8 +103,8 @@ export default function StaffLogin({ go, onLogin }) {
         </div>
 
         <button
-          className="btn btn-ghost"
-          style={{ color: "rgba(255,255,255,.75)", margin: "18px auto 0" }}
+          className="btn btn-back-dark"
+          style={{ margin: "18px auto 0" }}
           onClick={() => go("landing")}
         >
           <Icon name="home" size={16} /> Back to Customer Site
