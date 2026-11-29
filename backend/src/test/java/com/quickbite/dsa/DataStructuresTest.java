@@ -159,4 +159,92 @@ class DataStructuresTest {
 
         assertFalse(BinarySearch.search(List.<Integer>of(), 1, Function.identity(), Comparator.naturalOrder()).found());
     }
+
+    // ---- Edge cases -------------------------------------------------------------------------
+
+    @Test
+    void orderQueueSizeAndIterationStayConsistent() {
+        OrderQueue<Integer> q = new OrderQueue<>();
+        for (int i = 1; i <= 5; i++) q.enqueue(i);
+        q.dequeue();
+        q.dequeue();
+        assertEquals(3, q.size());
+        List<Integer> seen = new ArrayList<>();
+        for (Integer v : q) seen.add(v); // the iterator walks front to rear without removing anything
+        assertEquals(List.of(3, 4, 5), seen);
+        assertEquals(3, q.size());
+        while (!q.isEmpty()) q.dequeue();
+        assertEquals(0, q.size());
+        assertEquals(List.of(), q.toList());
+        assertNull(q.peek());
+    }
+
+    @Test
+    void priorityQueueOnEmptyAndSingleItem() {
+        PriorityOrderQueue<Integer> pq = new PriorityOrderQueue<>(Comparator.naturalOrder());
+        assertTrue(pq.isEmpty());
+        assertNull(pq.peek());
+        assertNull(pq.poll());
+        assertEquals(List.of(), pq.toSortedList());
+        pq.add(7);
+        assertEquals(7, pq.peek());
+        assertEquals(7, pq.poll());
+        assertTrue(pq.isEmpty());
+    }
+
+    @Test
+    void priorityQueueKeepsDuplicates() {
+        PriorityOrderQueue<Integer> pq = new PriorityOrderQueue<>(Comparator.naturalOrder());
+        List.of(3, 1, 3, 1, 2).forEach(pq::add);
+        assertEquals(List.of(1, 1, 2, 3, 3), pq.toSortedList());
+    }
+
+    @Test
+    void hashTableRejectsInvalidSettings() {
+        assertThrows(IllegalArgumentException.class, () -> new ChainedHashTable<String, String>(0));
+        assertThrows(IllegalArgumentException.class, () -> new ChainedHashTable<String, String>(4, 0));
+        assertThrows(IllegalArgumentException.class, () -> new ChainedHashTable<String, String>(4, -1));
+    }
+
+    @Test
+    void hashTableLookupReportsMissesWithoutChangingAnything() {
+        ChainedHashTable<String, String> t = new ChainedHashTable<>(8);
+        t.put("QB-1001", "Table 5");
+        ChainedHashTable.Lookup<String> miss = t.lookup("QB-9999");
+        assertFalse(miss.found());
+        assertNull(miss.value());
+        assertTrue(miss.bucket() >= 0 && miss.bucket() < t.bucketCount());
+        assertEquals(1, t.size());
+    }
+
+    @Test
+    void mergeSortHandlesSmallSortedAndReversedInput() {
+        Comparator<Integer> natural = Comparator.naturalOrder();
+        assertEquals(List.of(4), MergeSort.sort(List.of(4), natural));
+        assertEquals(List.of(1, 2, 3, 4, 5), MergeSort.sort(List.of(1, 2, 3, 4, 5), natural));
+        assertEquals(List.of(1, 2, 3, 4, 5), MergeSort.sort(List.of(5, 4, 3, 2, 1), natural));
+        assertEquals(List.of(2, 2, 2), MergeSort.sort(List.of(2, 2, 2), natural));
+    }
+
+    @Test
+    void mergeSortStaysWithinNLogNComparisons() {
+        List<Integer> input = new ArrayList<>();
+        Random rnd = new Random(1);
+        for (int i = 0; i < 1024; i++) input.add(rnd.nextInt());
+        long comparisons = MergeSort.sortWithStats(input, Comparator.naturalOrder()).comparisons();
+        // n log2 n = 1024 * 10 = 10,240; bubble sort would need about 523,776
+        assertTrue(comparisons <= 10_240, "took " + comparisons + " comparisons");
+    }
+
+    @Test
+    void binarySearchFindsBothEndsAndSingleItems() {
+        List<Integer> sorted = List.of(10, 20, 30, 40, 50, 60, 70);
+        assertEquals(0, BinarySearch.search(sorted, 10, Function.identity(), Comparator.naturalOrder()).index());
+        assertEquals(6, BinarySearch.search(sorted, 70, Function.identity(), Comparator.naturalOrder()).index());
+        assertFalse(BinarySearch.search(sorted, 5, Function.identity(), Comparator.naturalOrder()).found());  // below range
+        assertFalse(BinarySearch.search(sorted, 99, Function.identity(), Comparator.naturalOrder()).found()); // above range
+        BinarySearch.Result<Integer> one = BinarySearch.search(List.of(42), 42, Function.identity(), Comparator.naturalOrder());
+        assertTrue(one.found());
+        assertEquals(1, one.steps());
+    }
 }
